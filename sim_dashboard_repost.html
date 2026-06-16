@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Weather Bot — Kelly Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{--bg:#000;--bg2:#020c02;--border:#0a2a0a;--green:#00ff41;--green-dim:rgba(0,255,65,.08);--green-glow:rgba(0,255,65,.4);--red:#ff2244;--red-dim:rgba(255,34,68,.08);--yellow:#ffcc00;--text:#88ff88;--text2:#2a5a2a;--mono:'Share Tech Mono',monospace;--display:'Orbitron',sans-serif;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,65,.015) 2px,rgba(0,255,65,.015) 4px);pointer-events:none;z-index:999;}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,255,65,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,65,.03) 1px,transparent 1px);background-size:32px 32px;pointer-events:none;}
+.wrap{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:24px 28px;}
+.header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--border);position:relative;}
+.header::after{content:'';position:absolute;bottom:-1px;left:0;width:35%;height:1px;background:var(--green);box-shadow:0 0 12px var(--green-glow);}
+.brand-title{font-family:var(--display);font-size:24px;font-weight:900;color:var(--green);letter-spacing:3px;text-shadow:0 0 20px var(--green-glow);line-height:1;}
+.brand-sub{font-size:10px;color:var(--text2);letter-spacing:2px;margin-top:4px;}
+.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+.live-pill{display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:1px;color:var(--green);}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 1.5s infinite;}
+.dot.gray{background:var(--text2);box-shadow:none;animation:none;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.2;}}
+.ts{font-size:10px;color:var(--text2);}
+.stats{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:20px;}
+@media(max-width:1100px){.stats{grid-template-columns:repeat(3,1fr);}}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:13px 15px;position:relative;overflow:hidden;}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,var(--green),transparent);opacity:.5;}
+.stat-label{font-size:9px;color:var(--text2);letter-spacing:2px;text-transform:uppercase;margin-bottom:5px;}
+.stat-val{font-family:var(--display);font-size:20px;font-weight:700;color:var(--green);line-height:1;text-shadow:0 0 10px rgba(0,255,65,.3);transition:all .3s;}
+.stat-val.red{color:var(--red);text-shadow:0 0 10px rgba(255,34,68,.3);}
+.stat-val.yellow{color:var(--yellow);}
+.stat-sub{font-size:9px;color:var(--text2);margin-top:3px;}
+.layout{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px;}
+.chart-wrap{height:260px;position:relative;}
+.deltas{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+.delta{position:absolute;font-size:11px;font-weight:600;padding:2px 7px;border-radius:3px;animation:floatUp 2.5s ease forwards;white-space:nowrap;}
+.delta.pos{color:var(--green);background:rgba(0,255,65,.08);border:1px solid rgba(0,255,65,.2);text-shadow:0 0 6px var(--green);}
+.delta.neg{color:var(--red);background:var(--red-dim);border:1px solid rgba(255,34,68,.2);}
+@keyframes floatUp{0%{opacity:0;transform:translateY(0);}15%{opacity:1;}80%{opacity:1;}100%{opacity:0;transform:translateY(-45px);}}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:4px;overflow:hidden;position:relative;}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,var(--green),transparent);opacity:.4;}
+.scroll{max-height:290px;overflow-y:auto;}
+.scroll::-webkit-scrollbar{width:2px;}
+.scroll::-webkit-scrollbar-thumb{background:var(--border);}
+.bot-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+@media(max-width:900px){.bot-grid{grid-template-columns:1fr;}}
+
+/* Analysis panels (open + closed) */
+.analysis-panel{margin-bottom:14px;}
+.analysis-panel .card-head{align-items:center;gap:12px;flex-wrap:wrap;}
+.analysis-head-stats{display:flex;gap:16px;margin-left:auto;font-size:9px;color:var(--text2);}
+.analysis-head-stats strong{color:var(--text);font-family:var(--display);font-size:11px;}
+.analysis-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border);background:rgba(0,0,0,.25);}
+.filter-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.filter-label{font-size:8px;color:var(--text2);letter-spacing:1.5px;text-transform:uppercase;margin-right:2px;}
+.filter-pill{font-size:9px;padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;transition:all .15s;letter-spacing:.5px;}
+.filter-pill:hover{border-color:rgba(0,255,65,.35);color:var(--green);}
+.filter-pill.active{background:var(--green-dim);border-color:rgba(0,255,65,.4);color:var(--green);box-shadow:0 0 8px rgba(0,255,65,.15);}
+.filter-pill.active.loss-active{background:var(--red-dim);border-color:rgba(255,34,68,.4);color:#ff8899;box-shadow:0 0 8px rgba(255,34,68,.12);}
+.filter-pill.active.win-active{background:rgba(68,255,170,.08);border-color:rgba(68,255,170,.35);color:#44ffaa;}
+.filter-select{font-size:9px;padding:5px 8px;border-radius:4px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-family:var(--mono);}
+.analysis-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;padding:12px 14px;border-bottom:1px solid var(--border);}
+.summary-chip{font-size:9px;padding:10px 12px;border-radius:6px;border:1px solid var(--border);background:rgba(0,0,0,.35);line-height:1.45;cursor:pointer;transition:all .15s;}
+.summary-chip:hover{border-color:rgba(0,255,65,.3);transform:translateY(-1px);}
+.summary-chip.active{outline:1px solid var(--green);border-color:var(--green);background:var(--green-dim);}
+.summary-chip .chip-title{font-size:8px;color:var(--text2);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+.summary-chip .chip-pnl{font-family:var(--display);font-size:14px;font-weight:700;margin-top:2px;}
+.summary-chip.loss-chip .chip-pnl{color:#ff8899;}
+.summary-chip.win-chip .chip-pnl{color:var(--green);}
+.analysis-table-head{display:grid;gap:8px;padding:8px 14px;border-bottom:1px solid var(--border);font-size:8px;color:var(--text2);letter-spacing:1.5px;text-transform:uppercase;background:rgba(0,0,0,.2);}
+.analysis-list-wrap{max-height:360px;overflow-y:auto;}
+.analysis-list-wrap::-webkit-scrollbar{width:3px;}
+.analysis-list-wrap::-webkit-scrollbar-thumb{background:var(--border);}
+.analysis-row{display:grid;gap:8px;padding:11px 14px;border-bottom:1px solid var(--border);align-items:center;font-size:10px;transition:background .15s;}
+.analysis-row:hover{background:rgba(0,255,65,.03);}
+.analysis-row:last-child{border-bottom:none;}
+.analysis-row .row-date{color:var(--text2);font-size:9px;}
+.analysis-row .row-city{color:var(--yellow);font-size:9px;}
+.analysis-row .row-q{color:var(--text);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.analysis-row .row-tag{font-size:8px;padding:3px 7px;border-radius:3px;border:1px solid rgba(255,34,68,.25);color:#ff8899;background:var(--red-dim);text-align:center;line-height:1.3;}
+.analysis-row .row-tag.win-tag{border-color:rgba(0,255,65,.25);color:var(--green);background:var(--green-dim);}
+.analysis-row .row-prices{font-size:9px;color:var(--text2);}
+.analysis-row .row-prices span{color:var(--text);}
+.analysis-row .row-meta{font-size:9px;color:var(--text2);}
+.analysis-row .row-meta span{color:var(--yellow);}
+.analysis-row .row-pnl{font-family:var(--display);font-size:12px;font-weight:700;text-align:right;}
+.analysis-row .row-pnl.pos{color:var(--green);}
+.analysis-row .row-pnl.neg{color:var(--red);}
+.analysis-empty{padding:32px;text-align:center;color:var(--text2);font-size:10px;letter-spacing:1px;}
+.open-table-head,.open-row{grid-template-columns:80px 96px 1fr 108px 88px 64px 72px;}
+.closed-table-head,.closed-row{grid-template-columns:72px 100px 1fr 140px 110px 72px;}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:4px;overflow:hidden;position:relative;}
+.chart-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--green),transparent);opacity:.4;}
+.card-head{padding:10px 15px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-size:10px;color:var(--text2);letter-spacing:2px;text-transform:uppercase;}
+.card-badge{font-size:9px;padding:2px 8px;border-radius:2px;background:var(--green-dim);color:var(--green);border:1px solid rgba(0,255,65,.2);letter-spacing:1px;}
+.chart-body{padding:16px;position:relative;}
+.chart-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:0 16px 12px;border-bottom:1px solid var(--border);}
+.chart-range-pill{font-size:9px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;transition:all .15s;letter-spacing:.5px;}
+.chart-range-pill:hover{border-color:rgba(0,255,65,.35);color:var(--green);}
+.chart-range-pill.active{background:var(--green-dim);border-color:rgba(0,255,65,.4);color:var(--green);}
+.chart-stat{font-size:9px;color:var(--text2);margin-left:auto;}
+.chart-stat strong{color:var(--text);font-family:var(--display);}
+@media(max-width:900px){
+  .analysis-table-head,.analysis-row{grid-template-columns:1fr !important;gap:4px;}
+  .analysis-table-head{display:none;}
+  .analysis-row{padding:12px 14px;}
+  .analysis-row .row-pnl{text-align:left;}
+}
+.trade-item{padding:9px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;animation:slideIn .3s ease;}
+.trade-item:last-child{border-bottom:none;}
+@keyframes slideIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:none;}}
+.t-time{font-size:9px;color:var(--text2);flex-shrink:0;width:60px;}
+.t-badge{font-size:9px;padding:2px 7px;border-radius:2px;flex-shrink:0;letter-spacing:1px;border:1px solid;}
+.t-badge.buy{color:var(--green);border-color:rgba(0,255,65,.25);background:var(--green-dim);}
+.t-badge.win{color:#44ffaa;border-color:rgba(68,255,170,.25);background:rgba(68,255,170,.06);}
+.t-badge.loss{color:var(--red);border-color:rgba(255,34,68,.25);background:var(--red-dim);}
+.t-info{flex:1;min-width:0;}
+.t-q{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);margin-bottom:2px;}
+.t-meta{font-size:9px;color:var(--text2);}
+.t-right{text-align:right;flex-shrink:0;}
+.t-amount{font-size:11px;font-weight:600;}
+.t-amount.pos{color:var(--green);}
+.t-amount.neg{color:var(--red);}
+.pos-item{padding:10px 14px;border-bottom:1px solid var(--border);animation:slideIn .35s ease;}
+.pos-item:last-child{border-bottom:none;}
+.pos-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px;}
+.pos-q{font-size:11px;color:var(--text);flex:1;margin-right:10px;line-height:1.3;}
+.pos-pnl{font-size:12px;font-weight:700;flex-shrink:0;}
+.pos-pnl.pos{color:var(--green);}
+.pos-pnl.neg{color:var(--red);}
+.pos-bar{height:2px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:4px;}
+.pos-fill{height:100%;background:var(--green);border-radius:2px;transition:width .8s;box-shadow:0 0 4px var(--green);}
+.pos-meta{display:flex;gap:12px;font-size:9px;color:var(--text2);}
+.pos-meta span{color:var(--yellow);}
+.empty{padding:28px;text-align:center;color:var(--text2);font-size:10px;letter-spacing:2px;}
+.no-server{padding:20px 24px;margin:0;background:rgba(255,204,0,.04);border:1px solid rgba(255,204,0,.15);border-radius:4px;font-size:11px;color:var(--yellow);line-height:1.7;}
+.no-server code{background:rgba(0,255,65,.06);border:1px solid rgba(0,255,65,.15);padding:1px 6px;border-radius:2px;color:var(--green);font-family:var(--mono);}
+.footer{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.footer-text{font-size:9px;color:var(--text2);letter-spacing:1px;}
+.sim-badge{font-size:9px;padding:2px 8px;border-radius:2px;background:rgba(255,204,0,.06);color:var(--yellow);border:1px solid rgba(255,204,0,.2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="header">
+  <div>
+    <div class="brand-title">WEATHER BOT — KELLY SIM</div>
+    <div class="brand-sub">Polymarket · Open-Meteo · Kelly Criterion · EV Analysis</div>
+  </div>
+  <div class="header-right">
+    <div class="live-pill"><div class="dot" id="status-dot"></div><span id="status-text">CONNECTING...</span></div>
+    <div class="ts" id="ts">—</div>
+  </div>
+</div>
+
+<div id="no-server-msg" class="no-server" style="display:none;margin-bottom:20px;">
+  ⚠️ &nbsp;Dashboard needs a local HTTP server to read <code>data/dashboard.json</code>.<br><br>
+  <strong>Local dev</strong> — run in the <code>weatherbot</code> folder:<br>
+  <code>python3 -m http.server 8000</code><br>
+  Then open <code>http://localhost:8000/sim_dashboard_repost.html</code><br><br>
+  <strong>VPS (Docker)</strong> — on your Mac, SSH tunnel to the server:<br>
+  <code>ssh -N -L 8000:127.0.0.1:8000 user@YOUR_VPS_IP</code><br>
+  Then open the same localhost URL above.<br><br>
+  See <code>deploy/README.md</code> for full VPS setup.
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="stat-label">Balance</div><div class="stat-val" id="s-bal">—</div><div class="stat-sub">virtual USDC</div></div>
+  <div class="stat"><div class="stat-label">Total PnL</div><div class="stat-val" id="s-pnl">—</div><div class="stat-sub" id="s-pct">vs $1,000 start</div></div>
+  <div class="stat"><div class="stat-label">Open Positions</div><div class="stat-val" id="s-open">—</div><div class="stat-sub">active trades</div></div>
+  <div class="stat"><div class="stat-label">Trade Win Rate</div><div class="stat-val yellow" id="s-trade-wr">—</div><div class="stat-sub" id="s-trade-wl">0W / 0L closed</div></div>
+  <div class="stat"><div class="stat-label">Forecast Accuracy</div><div class="stat-val yellow" id="s-forecast-wr">—</div><div class="stat-sub" id="s-forecast-wl">0W / 0L resolved</div></div>
+  <div class="stat"><div class="stat-label">Total Trades</div><div class="stat-val" id="s-total">—</div><div class="stat-sub">entries opened</div></div>
+  <div class="stat"><div class="stat-label">Peak Balance</div><div class="stat-val" id="s-peak">—</div><div class="stat-sub">all time high</div></div>
+</div>
+
+<div class="layout">
+  <div class="chart-card">
+    <div class="card-head">
+      <span class="card-title">Balance History</span>
+      <span class="card-badge" id="chart-range-badge">LIVE</span>
+    </div>
+    <div class="chart-controls">
+      <div class="filter-group">
+        <span class="filter-label">Range</span>
+        <button class="chart-range-pill active" data-range="live">LIVE</button>
+        <button class="chart-range-pill" data-range="24h">24H</button>
+        <button class="chart-range-pill" data-range="1d">1D</button>
+        <button class="chart-range-pill" data-range="1w">1W</button>
+        <button class="chart-range-pill" data-range="1m">1M</button>
+        <button class="chart-range-pill" data-range="all">ALL</button>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">View</span>
+        <button class="chart-range-pill active" data-metric="equity">Total equity</button>
+        <button class="chart-range-pill" data-metric="cash">Cash only</button>
+      </div>
+      <div class="chart-stat" id="chart-change">—</div>
+    </div>
+    <div class="chart-body">
+      <div class="chart-wrap">
+        <canvas id="chart"></canvas>
+        <div class="deltas" id="deltas"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bot-grid">
+  <div class="panel">
+    <div class="card-head"><span class="card-title">Trade History</span><span class="card-badge">FROM data/dashboard.json</span></div>
+    <div class="scroll" id="trade-list"><div class="empty">No trades yet — run: python3 bot_v2.py</div></div>
+  </div>
+  <div class="panel">
+    <div class="card-head"><span class="card-title">Kelly + EV Log</span><span class="card-badge">ENTRIES ONLY</span></div>
+    <div class="scroll" id="ev-log"><div class="empty">No entries yet</div></div>
+  </div>
+</div>
+
+<div class="panel analysis-panel" id="open-panel">
+  <div class="card-head">
+    <span class="card-title">Open Positions — Live Book</span>
+    <span class="card-badge" id="open-badge">0 ACTIVE</span>
+    <div class="analysis-head-stats">
+      <span>Deployed <strong id="open-deployed">—</strong></span>
+      <span>Unrealized <strong id="open-unrealized">—</strong></span>
+      <span>Showing <strong id="open-showing">0</strong></span>
+    </div>
+  </div>
+
+  <div class="analysis-toolbar" id="open-toolbar">
+    <div class="filter-group" id="open-outcome-filters">
+      <span class="filter-label">P&amp;L</span>
+      <button class="filter-pill active" data-outcome="all">All</button>
+      <button class="filter-pill win-active" data-outcome="win">Winning</button>
+      <button class="filter-pill loss-active" data-outcome="loss">Losing</button>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Sort</span>
+      <select class="filter-select" id="open-sort">
+        <option value="best">Best PnL first</option>
+        <option value="worst">Worst PnL first</option>
+        <option value="cost">Largest stake</option>
+        <option value="city">City A–Z</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">City</span>
+      <select class="filter-select" id="open-city">
+        <option value="all">All cities</option>
+      </select>
+    </div>
+    <div class="filter-group" style="margin-left:auto;">
+      <button class="filter-pill" id="open-reset">Reset filters</button>
+    </div>
+  </div>
+
+  <div class="analysis-summary" id="open-summary"><div class="analysis-empty" style="padding:12px;">No open positions</div></div>
+
+  <div class="analysis-table-head open-table-head">
+    <div>Market date</div>
+    <div>City</div>
+    <div>Market</div>
+    <div>Entry → Now</div>
+    <div>Cost</div>
+    <div>EV</div>
+    <div style="text-align:right">Unrealized</div>
+  </div>
+  <div class="analysis-list-wrap" id="open-list"><div class="analysis-empty">Open position details will appear here</div></div>
+</div>
+
+<div class="panel analysis-panel" id="closed-panel">
+  <div class="card-head">
+    <span class="card-title">Closed Trades — Exit Analysis</span>
+    <span class="card-badge" id="closed-badge">0 CLOSED</span>
+    <div class="analysis-head-stats">
+      <span>Realized <strong id="closed-net-pnl">—</strong></span>
+      <span>Showing <strong id="closed-showing">0</strong></span>
+    </div>
+  </div>
+
+  <div class="analysis-toolbar" id="closed-toolbar">
+    <div class="filter-group" id="closed-outcome-filters">
+      <span class="filter-label">Outcome</span>
+      <button class="filter-pill active" data-outcome="all">All</button>
+      <button class="filter-pill loss-active" data-outcome="loss">Losses</button>
+      <button class="filter-pill win-active" data-outcome="win">Wins</button>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Sort</span>
+      <select class="filter-select" id="closed-sort">
+        <option value="worst">Worst PnL first</option>
+        <option value="best">Best PnL first</option>
+        <option value="recent">Most recent</option>
+        <option value="oldest">Oldest first</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">City</span>
+      <select class="filter-select" id="closed-city">
+        <option value="all">All cities</option>
+      </select>
+    </div>
+    <div class="filter-group" style="margin-left:auto;">
+      <button class="filter-pill" id="closed-reset">Reset filters</button>
+    </div>
+  </div>
+
+  <div class="analysis-summary" id="closed-summary"><div class="analysis-empty" style="padding:12px;">No closed trades yet</div></div>
+
+  <div class="analysis-table-head closed-table-head">
+    <div>Date</div>
+    <div>City</div>
+    <div>Market</div>
+    <div>Exit reason</div>
+    <div>Entry → Exit</div>
+    <div style="text-align:right">PnL</div>
+  </div>
+  <div class="analysis-list-wrap" id="closed-list"><div class="analysis-empty">Closed trade details will appear here</div></div>
+</div>
+
+<div class="footer">
+  <div class="footer-text" id="footer-text">Weather Bot v2 · Reads from data/dashboard.json</div>
+  <div class="sim-badge" id="sim-badge">⚡ PAPER TRADING</div>
+</div>
+</div>
+
+<script>
+const fmt2=v=>(v>=0?'+':'')+v.toFixed(2);
+const fmtUSD=v=>'$'+Math.abs(v).toFixed(2);
+const now=()=>new Date().toLocaleTimeString('en-US',{hour12:false});
+const rand=(a,b)=>Math.random()*(b-a)+a;
+
+const REASON_LABELS={
+  stop_loss:'Stop loss (−20%)',
+  trailing_stop:'Trailing stop (breakeven)',
+  forecast_changed:'Forecast moved out of bucket',
+  take_profit:'Take profit hit',
+  resolved:'Market settled',
+  unknown:'Unknown exit'
+};
+
+function reasonLabel(r){return REASON_LABELS[r]||r||'Unknown exit';}
+
+let chart=null, cachedHistory=[];
+let cachedServerHistory=[], lastChartTs='', monitorMin=10, scanMin=60;
+let chartRange=localStorage.getItem('chartRange')||'live';
+let chartMetric=localStorage.getItem('chartMetric')||'equity';
+let chartControlsBound=false;
+let cachedClosed=[], cachedSummary={};
+let cachedOpen=[];
+let closedFilters={outcome:'all', reason:'all', city:'all', sort:'worst'};
+let openFilters={outcome:'all', city:'all', sort:'best', chip:'all'};
+let closedFiltersBound=false, openFiltersBound=false;
+
+function initChart(){
+  if(chart) return;
+  try {
+    chart=new Chart(document.getElementById('chart'),{
+      type:'line',
+      data:{labels:[],datasets:[{
+        label:'Total equity',
+        data:[],
+        borderColor:'#00ff41',
+        backgroundColor:'rgba(0,255,65,.06)',
+        fill:true,
+        tension:.35,
+        pointRadius:0,
+        pointHoverRadius:4,
+        borderWidth:2
+      }]},
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        animation:{duration:300},
+        interaction:{mode:'index',intersect:false},
+        plugins:{
+          legend:{display:false},
+          tooltip:{
+            backgroundColor:'#020c02',
+            borderColor:'#0a2a0a',
+            borderWidth:1,
+            callbacks:{
+              title:items=>{
+                const i=items[0]?.dataIndex;
+                const pt=cachedHistory[i];
+                return pt?new Date(pt.ts).toLocaleString():'';
+              },
+              label:c=>'$'+c.parsed.y.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})
+            }
+          }
+        },
+        scales:{
+          x:{
+            ticks:{color:'#1a3a1a',font:{family:'Share Tech Mono',size:8},maxTicksLimit:8,maxRotation:0},
+            grid:{color:'#050f05'}
+          },
+          y:{
+            ticks:{color:'#2a5a2a',font:{family:'Share Tech Mono',size:9},callback:v=>'$'+v.toLocaleString()},
+            grid:{color:'#050f05'}
+          }
+        }
+      }
+    });
+  } catch(e) {
+    console.warn('Chart init failed:', e);
+  }
+}
+
+function bindChartControls(){
+  if(chartControlsBound)return;
+  chartControlsBound=true;
+
+  document.querySelectorAll('.chart-range-pill[data-range]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      chartRange=btn.dataset.range;
+      localStorage.setItem('chartRange',chartRange);
+      document.querySelectorAll('.chart-range-pill[data-range]').forEach(b=>{
+        b.classList.toggle('active',b.dataset.range===chartRange);
+      });
+      updateChartBadge();
+      renderChart();
+    });
+  });
+
+  document.querySelectorAll('.chart-range-pill[data-metric]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      chartMetric=btn.dataset.metric;
+      localStorage.setItem('chartMetric',chartMetric);
+      document.querySelectorAll('.chart-range-pill[data-metric]').forEach(b=>{
+        b.classList.toggle('active',b.dataset.metric===chartMetric);
+      });
+      renderChart();
+    });
+  });
+
+  document.querySelectorAll('.chart-range-pill[data-range]').forEach(b=>{
+    b.classList.toggle('active',b.dataset.range===chartRange);
+  });
+  document.querySelectorAll('.chart-range-pill[data-metric]').forEach(b=>{
+    b.classList.toggle('active',b.dataset.metric===chartMetric);
+  });
+  updateChartBadge();
+}
+
+function updateChartBadge(){
+  const badge=document.getElementById('chart-range-badge');
+  if(chartRange==='live')badge.textContent=`LIVE · ${monitorMin}m scan`;
+  else if(chartRange==='24h')badge.textContent=`24H · ${scanMin}m scans`;
+  else badge.textContent=chartRange.toUpperCase();
+}
+
+function downsampleHistory(points,max=400){
+  if(points.length<=max)return points;
+  const step=Math.ceil(points.length/max);
+  const out=points.filter((_,i)=>i%step===0);
+  if(out[out.length-1]!==points[points.length-1])out.push(points[points.length-1]);
+  return out;
+}
+
+function bucketHourly(history, hours=24){
+  const cutoff=Date.now()-hours*3600000;
+  const points=(history||[]).filter(p=>new Date(p.ts).getTime()>=cutoff);
+  if(!points.length)return history?.slice(-2)||[];
+  const scans=points.filter(p=>p.kind==='scan');
+  if(scans.length>=2)return scans;
+  const buckets={};
+  points.forEach(p=>{
+    const d=new Date(p.ts);
+    const key=`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
+    buckets[key]=p;
+  });
+  return Object.values(buckets).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+}
+
+function filterHistory(history, range){
+  if(!history?.length)return [];
+  if(range==='live'){
+    const cutoff=Date.now()-864e5;
+    const filtered=history.filter(p=>new Date(p.ts).getTime()>=cutoff);
+    return filtered.length?filtered:history.slice(-2);
+  }
+  if(range==='24h')return bucketHourly(history,24);
+  if(range==='all')return history;
+  const ms={ '1d':864e5,'1w':7*864e5,'1m':30*864e5 };
+  const cutoff=Date.now()-(ms[range]||ms['1d']);
+  const filtered=history.filter(p=>new Date(p.ts).getTime()>=cutoff);
+  return filtered.length?filtered:history.slice(-2);
+}
+
+function chartHasNewScan(history){
+  const latest=history?.[history.length-1];
+  const ts=latest?.ts||'';
+  if(!ts)return false;
+  if(!lastChartTs){
+    lastChartTs=ts;
+    return false;
+  }
+  if(ts===lastChartTs)return false;
+  lastChartTs=ts;
+  return true;
+}
+
+function formatChartLabel(ts,range){
+  const d=new Date(ts);
+  if(range==='live')return d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+  if(range==='24h')return d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',hour12:false});
+  if(range==='1d')return d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+  if(range==='1w')return d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',hour12:false});
+  return d.toLocaleString('en-US',{month:'short',day:'numeric'});
+}
+
+function renderChart(animateLive=false){
+  if(!chart)return;
+  bindChartControls();
+
+  const isLive=chartRange==='live';
+  const isHourly=chartRange==='24h';
+  const filtered=isHourly?filterHistory(cachedServerHistory,chartRange):downsampleHistory(filterHistory(cachedServerHistory,chartRange));
+  cachedHistory=filtered;
+
+  const labels=filtered.map(p=>formatChartLabel(p.ts,chartRange));
+  const data=filtered.map(p=>chartMetric==='cash'?(p.cash??p.equity):p.equity);
+
+  chart.data.labels=labels;
+  chart.data.datasets[0].data=data;
+  chart.data.datasets[0].label=chartMetric==='cash'?'Cash':'Total equity';
+  chart.update(isLive&&animateLive?{duration:400}:('none'));
+
+  const changeEl=document.getElementById('chart-change');
+  if(filtered.length>=2){
+    const first=chartMetric==='cash'?(filtered[0].cash??filtered[0].equity):filtered[0].equity;
+    const last=chartMetric==='cash'?(filtered[filtered.length-1].cash??filtered[filtered.length-1].equity):filtered[filtered.length-1].equity;
+    const chg=last-first;
+    const pct=first?chg/first*100:0;
+    const pos=chg>=0;
+    const periodLabel=isLive?'Session':isHourly?'24 hours':'Period';
+    changeEl.innerHTML=`${periodLabel} <strong style="color:${pos?'var(--green)':'#ff8899'}">${pos?'+':''}$${Math.abs(chg).toFixed(2)} (${pos?'+':''}${pct.toFixed(1)}%)</strong>`;
+  }else{
+    changeEl.textContent=isLive?'Waiting for next bot scan…':isHourly?'Need more hourly scans…':'—';
+  }
+
+  if(isLive&&animateLive&&filtered.length>=2){
+    const lastVal=chartMetric==='cash'?(filtered[filtered.length-1].cash??filtered[filtered.length-1].equity):filtered[filtered.length-1].equity;
+    const prevVal=chartMetric==='cash'?(filtered[filtered.length-2].cash??filtered[filtered.length-2].equity):filtered[filtered.length-2].equity;
+    if(Math.abs(lastVal-prevVal)>0.1)spawnDelta(lastVal-prevVal);
+  }
+}
+
+function spawnDelta(v){
+  const l=document.getElementById('deltas');
+  const e=document.createElement('div');
+  e.className='delta '+(v>=0?'pos':'neg');
+  e.textContent=(v>=0?'+ $':'- $')+Math.abs(v).toFixed(2);
+  e.style.left=rand(30,l.offsetWidth-120)+'px';
+  e.style.top=rand(l.offsetHeight*.2,l.offsetHeight*.7)+'px';
+  l.appendChild(e);
+  setTimeout(()=>e.remove(),2500);
+}
+
+function buildCitySummary(rows, cityKey='location'){
+  const byCity={};
+  rows.forEach(r=>{
+    const city=r[cityKey]||'Unknown';
+    if(!byCity[city])byCity[city]={count:0,pnl:0,wins:0,losses:0};
+    byCity[city].count++;
+    const p=r.pnl||0;
+    byCity[city].pnl+=p;
+    if(p>0)byCity[city].wins++;
+    else if(p<0)byCity[city].losses++;
+  });
+  Object.values(byCity).forEach(s=>{s.pnl=+s.pnl.toFixed(2);});
+  return byCity;
+}
+
+function bindOpenFilters(){
+  if(openFiltersBound)return;
+  openFiltersBound=true;
+
+  document.querySelectorAll('#open-outcome-filters .filter-pill[data-outcome]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      openFilters.outcome=btn.dataset.outcome;
+      applyOpenFilters();
+    });
+  });
+
+  document.getElementById('open-sort').addEventListener('change',e=>{
+    openFilters.sort=e.target.value;
+    applyOpenFilters();
+  });
+
+  document.getElementById('open-city').addEventListener('change',e=>{
+    openFilters.city=e.target.value;
+    openFilters.chip='all';
+    applyOpenFilters();
+  });
+
+  document.getElementById('open-reset').addEventListener('click',()=>{
+    openFilters={outcome:'all', city:'all', sort:'best', chip:'all'};
+    document.getElementById('open-sort').value='best';
+    document.getElementById('open-city').value='all';
+    applyOpenFilters();
+  });
+}
+
+function applyOpenFilters(){
+  let rows=[...cachedOpen];
+  if(openFilters.outcome==='win')rows=rows.filter(r=>(r.pnl||0)>0);
+  if(openFilters.outcome==='loss')rows=rows.filter(r=>(r.pnl||0)<0);
+  if(openFilters.city!=='all')rows=rows.filter(r=>r.location===openFilters.city);
+  if(openFilters.chip&&openFilters.chip!=='all')rows=rows.filter(r=>r.location===openFilters.chip);
+
+  if(openFilters.sort==='best')rows.sort((a,b)=>(b.pnl||0)-(a.pnl||0));
+  else if(openFilters.sort==='worst')rows.sort((a,b)=>(a.pnl||0)-(b.pnl||0));
+  else if(openFilters.sort==='cost')rows.sort((a,b)=>(b.cost||0)-(a.cost||0));
+  else rows.sort((a,b)=>(a.location||'').localeCompare(b.location||''));
+
+  document.getElementById('open-showing').textContent=rows.length+' / '+cachedOpen.length;
+  document.querySelectorAll('#open-outcome-filters .filter-pill[data-outcome]').forEach(btn=>{
+    btn.classList.toggle('active', btn.dataset.outcome===openFilters.outcome);
+  });
+  document.querySelectorAll('#open-summary .summary-chip[data-city]').forEach(chip=>{
+    const city=chip.dataset.city;
+    const active=openFilters.chip===city||(openFilters.chip==='all'&&city==='all');
+    chip.classList.toggle('active', active);
+  });
+
+  const listEl=document.getElementById('open-list');
+  if(!rows.length){
+    listEl.innerHTML='<div class="analysis-empty">No positions match these filters</div>';
+    return;
+  }
+
+  listEl.innerHTML=rows.map(r=>{
+    const pnl=r.pnl||0;
+    const pos=pnl>0;
+    const entry=r.entry_price||0;
+    const current=r.current_price||entry;
+    const chg=entry>0?((current-entry)/entry*100):0;
+    return`<div class="analysis-row open-row">
+      <div class="row-date">${r.date||'—'}</div>
+      <div class="row-city">${r.location||'—'}</div>
+      <div class="row-q">${r.question||''}</div>
+      <div class="row-prices"><span>$${entry.toFixed(3)}</span> → <span>$${current.toFixed(3)}</span><br><span style="color:${chg>=0?'var(--green)':'#ff8899'}">${chg>=0?'+':''}${chg.toFixed(1)}%</span></div>
+      <div class="row-meta">$${(r.cost||0).toFixed(2)}</div>
+      <div class="row-meta">EV <span>${fmt2(r.ev||0)}</span></div>
+      <div class="row-pnl ${pos?'pos':'neg'}">${pos?'+':'-'}$${Math.abs(pnl).toFixed(2)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderOpenPositions(positions){
+  bindOpenFilters();
+  cachedOpen=Object.entries(positions||{}).map(([id,p])=>({id,...p}));
+  document.getElementById('open-badge').textContent=cachedOpen.length+' ACTIVE';
+  document.getElementById('s-open').textContent=cachedOpen.length;
+
+  const deployed=cachedOpen.reduce((s,r)=>s+(r.cost||0),0);
+  const unrealized=cachedOpen.reduce((s,r)=>s+(r.pnl||0),0);
+  const depEl=document.getElementById('open-deployed');
+  const unrEl=document.getElementById('open-unrealized');
+  depEl.textContent='$'+deployed.toFixed(2);
+  unrEl.textContent=(unrealized>=0?'+':'')+'$'+Math.abs(unrealized).toFixed(2);
+  unrEl.style.color=unrealized>=0?'var(--green)':'#ff8899';
+
+  const sumEl=document.getElementById('open-summary');
+  const citySelect=document.getElementById('open-city');
+  const cities=[...new Set(cachedOpen.map(r=>r.location).filter(Boolean))].sort();
+  const prevCity=openFilters.city;
+  citySelect.innerHTML='<option value="all">All cities</option>'+
+    cities.map(c=>`<option value="${c}">${c}</option>`).join('');
+  if(cities.includes(prevCity))citySelect.value=prevCity;
+  else openFilters.city='all';
+
+  if(!cachedOpen.length){
+    sumEl.innerHTML='<div class="analysis-empty" style="padding:12px;">No open positions</div>';
+    document.getElementById('open-list').innerHTML='<div class="analysis-empty">Open position details will appear here</div>';
+    document.getElementById('open-showing').textContent='0';
+    return;
+  }
+
+  const byCity=buildCitySummary(cachedOpen);
+  sumEl.innerHTML=[
+    `<div class="summary-chip ${openFilters.chip==='all'?'active':''} ${unrealized>=0?'win-chip':'loss-chip'}" data-city="all">
+      <div class="chip-title">All positions</div>
+      <div>${cachedOpen.length} open · $${deployed.toFixed(0)} deployed</div>
+      <div class="chip-pnl">${unrealized>=0?'+':''}$${unrealized.toFixed(2)}</div>
+    </div>`
+  ].concat(Object.entries(byCity).sort((a,b)=>b[1].pnl-a[1].pnl).map(([city,s])=>{
+    const neg=s.pnl<0;
+    return`<div class="summary-chip ${neg?'loss-chip':'win-chip'} ${openFilters.chip===city?'active':''}" data-city="${city}">
+      <div class="chip-title">${city}</div>
+      <div>${s.count} open · ${s.wins||0} up / ${s.losses||0} down</div>
+      <div class="chip-pnl">${s.pnl>=0?'+':''}$${s.pnl.toFixed(2)}</div>
+    </div>`;
+  })).join('');
+
+  sumEl.querySelectorAll('.summary-chip[data-city]').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      openFilters.chip=chip.dataset.city;
+      if(chip.dataset.city!=='all'){
+        openFilters.city=chip.dataset.city;
+        citySelect.value=chip.dataset.city;
+      }else{
+        openFilters.city='all';
+        citySelect.value='all';
+      }
+      applyOpenFilters();
+    });
+  });
+
+  if(openFilters.chip==null)openFilters.chip='all';
+  applyOpenFilters();
+}
+
+function renderTrades(trades){
+  const el=document.getElementById('trade-list');
+  if(!trades||!trades.length){el.innerHTML='<div class="empty">No trades yet — run: python3 bot_v2.py</div>';return;}
+  const recent=[...trades].reverse().slice(0,15);
+  el.innerHTML=recent.map(t=>{
+    const isEntry=t.type==='entry';
+    const isWin=t.type==='exit'&&(t.pnl||0)>0;
+    const cls=isEntry?'buy':isWin?'win':'loss';
+    const label=isEntry?'BUY':isWin?'WIN':'LOSS';
+    const amtStr=isEntry?`-$${(t.cost||0).toFixed(2)}`:(t.pnl||0)>=0?`+$${(t.pnl||0).toFixed(2)}`:`-$${Math.abs(t.pnl||0).toFixed(2)}`;
+    const amtCls=isEntry?'neg':(t.pnl||0)>=0?'pos':'neg';
+    const time=(t.opened_at||t.closed_at||'').substr(11,5)||'—';
+    const reasonMeta=!isEntry&&t.close_reason?` · ${reasonLabel(t.close_reason)}`:'';
+    const priceMeta=!isEntry&&t.exit_price!=null?` · $${(t.entry_price||0).toFixed(2)}→$${t.exit_price.toFixed(3)}`:'';
+    return`<div class="trade-item">
+      <div class="t-time">${time}</div>
+      <span class="t-badge ${cls}">${label}</span>
+      <div class="t-info">
+        <div class="t-q">${(t.question||'').substr(0,45)}...</div>
+        <div class="t-meta">Kelly ${((t.kelly_pct||0)*100).toFixed(1)}% · EV ${fmt2(t.ev||0)}${priceMeta}${reasonMeta}</div>
+      </div>
+      <div class="t-right"><div class="t-amount ${amtCls}">${amtStr}</div></div>
+    </div>`;
+  }).join('');
+}
+
+function buildReasonSummary(closed, summary){
+  const byReason=summary?{...summary}:null;
+  if(byReason){
+    return Object.fromEntries(Object.entries(byReason).map(([k,v])=>[k,{...v}]));
+  }
+  const built={};
+  closed.forEach(t=>{
+    const r=t.close_reason||'unknown';
+    if(!built[r])built[r]={count:0,wins:0,losses:0,pnl:0};
+    built[r].count++;
+    const p=t.pnl||0;
+    built[r].pnl+=p;
+    if(p>0)built[r].wins++;
+    else if(p<0)built[r].losses++;
+  });
+  Object.values(built).forEach(s=>{s.pnl=+s.pnl.toFixed(2);});
+  return built;
+}
+
+function applyClosedFilters(){
+  let rows=[...cachedClosed];
+  if(closedFilters.outcome==='win')rows=rows.filter(t=>(t.pnl||0)>0);
+  if(closedFilters.outcome==='loss')rows=rows.filter(t=>(t.pnl||0)<0);
+  if(closedFilters.reason!=='all')rows=rows.filter(t=>(t.close_reason||'unknown')===closedFilters.reason);
+  if(closedFilters.city!=='all')rows=rows.filter(t=>t.location===closedFilters.city);
+
+  if(closedFilters.sort==='worst')rows.sort((a,b)=>(a.pnl||0)-(b.pnl||0));
+  else if(closedFilters.sort==='best')rows.sort((a,b)=>(b.pnl||0)-(a.pnl||0));
+  else if(closedFilters.sort==='recent')rows.sort((a,b)=>(b.closed_at||'').localeCompare(a.closed_at||''));
+  else rows.sort((a,b)=>(a.closed_at||'').localeCompare(b.closed_at||''));
+
+  const listEl=document.getElementById('closed-list');
+  document.getElementById('closed-showing').textContent=rows.length+' / '+cachedClosed.length;
+
+  document.querySelectorAll('#closed-outcome-filters .filter-pill[data-outcome]').forEach(btn=>{
+    btn.classList.toggle('active', btn.dataset.outcome===closedFilters.outcome);
+  });
+  document.querySelectorAll('#closed-summary .summary-chip[data-reason]').forEach(chip=>{
+    const active=chip.dataset.reason===closedFilters.reason;
+    chip.classList.toggle('active', active);
+  });
+
+  if(!rows.length){
+    listEl.innerHTML='<div class="analysis-empty">No trades match these filters</div>';
+    return;
+  }
+
+  listEl.innerHTML=rows.map(t=>{
+    const pnl=t.pnl||0;
+    const pos=pnl>0;
+    const date=(t.closed_at||'').substr(0,10)||'—';
+    const time=(t.closed_at||'').substr(11,5)||'';
+    return`<div class="analysis-row closed-row">
+      <div class="row-date">${date}<br>${time}</div>
+      <div class="row-city">${t.location||'—'}</div>
+      <div class="row-q">${t.question||''}</div>
+      <div class="row-tag ${pos?'win-tag':''}">${reasonLabel(t.close_reason)}</div>
+      <div class="row-prices"><span>$${(t.entry_price||0).toFixed(3)}</span> → <span>$${(t.exit_price||0).toFixed(3)}</span></div>
+      <div class="row-pnl ${pos?'pos':'neg'}">${pos?'+':'-'}$${Math.abs(pnl).toFixed(2)}</div>
+    </div>`;
+  }).join('');
+}
+
+function bindClosedFilters(){
+  if(closedFiltersBound)return;
+  closedFiltersBound=true;
+
+  document.querySelectorAll('#closed-outcome-filters .filter-pill[data-outcome]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      closedFilters.outcome=btn.dataset.outcome;
+      applyClosedFilters();
+    });
+  });
+
+  document.getElementById('closed-sort').addEventListener('change',e=>{
+    closedFilters.sort=e.target.value;
+    applyClosedFilters();
+  });
+
+  document.getElementById('closed-city').addEventListener('change',e=>{
+    closedFilters.city=e.target.value;
+    applyClosedFilters();
+  });
+
+  document.getElementById('closed-reset').addEventListener('click',()=>{
+    closedFilters={outcome:'all', reason:'all', city:'all', sort:'worst'};
+    document.getElementById('closed-sort').value='worst';
+    document.getElementById('closed-city').value='all';
+    applyClosedFilters();
+  });
+}
+
+function renderClosedTrades(trades, summary, meta={}){
+  bindClosedFilters();
+  cachedClosed=(trades||[]).filter(t=>t.type==='exit');
+  cachedSummary=summary||{};
+
+  const total=meta.total??trades?.length??0;
+  const shown=meta.shown??trades?.length??0;
+  document.getElementById('closed-badge').textContent=
+    cachedClosed.length+' CLOSED'+(total>shown?` · showing ${shown}`:'');
+  const netPnl=cachedClosed.reduce((s,t)=>s+(t.pnl||0),0);
+  const netEl=document.getElementById('closed-net-pnl');
+  netEl.textContent=(netPnl>=0?'+':'')+'$'+Math.abs(netPnl).toFixed(2);
+  netEl.style.color=netPnl>=0?'var(--green)':'#ff8899';
+
+  const sumEl=document.getElementById('closed-summary');
+  const citySelect=document.getElementById('closed-city');
+  const cities=[...new Set(cachedClosed.map(t=>t.location).filter(Boolean))].sort();
+  const prevCity=closedFilters.city;
+  citySelect.innerHTML='<option value="all">All cities</option>'+
+    cities.map(c=>`<option value="${c}">${c}</option>`).join('');
+  if(cities.includes(prevCity))citySelect.value=prevCity;
+  else closedFilters.city='all';
+
+  if(!cachedClosed.length){
+    sumEl.innerHTML='<div class="analysis-empty" style="padding:12px;">No closed trades yet</div>';
+    document.getElementById('closed-list').innerHTML='<div class="analysis-empty">Closed trade details will appear here</div>';
+    document.getElementById('closed-showing').textContent='0';
+    return;
+  }
+
+  const byReason=buildReasonSummary(cachedClosed, cachedSummary);
+  sumEl.innerHTML=[
+    `<div class="summary-chip ${closedFilters.reason==='all'?'active':''} ${netPnl>=0?'win-chip':'loss-chip'}" data-reason="all">
+      <div class="chip-title">All exits</div>
+      <div>${cachedClosed.length} trades</div>
+      <div class="chip-pnl">${netPnl>=0?'+':''}$${netPnl.toFixed(2)}</div>
+    </div>`
+  ].concat(Object.entries(byReason).sort((a,b)=>a[1].pnl-b[1].pnl).map(([reason,s])=>{
+    const neg=s.pnl<0;
+    return`<div class="summary-chip ${neg?'loss-chip':'win-chip'} ${closedFilters.reason===reason?'active':''}" data-reason="${reason}">
+      <div class="chip-title">${reasonLabel(reason)}</div>
+      <div>${s.count} trades · ${s.losses||0}L / ${s.wins||0}W</div>
+      <div class="chip-pnl">${s.pnl>=0?'+':''}$${s.pnl.toFixed(2)}</div>
+    </div>`;
+  })).join('');
+
+  sumEl.querySelectorAll('.summary-chip[data-reason]').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      closedFilters.reason=chip.dataset.reason;
+      applyClosedFilters();
+    });
+  });
+
+  applyClosedFilters();
+}
+
+function renderEvLog(trades){
+  const el=document.getElementById('ev-log');
+  const entries=(trades||[]).filter(t=>t.type==='entry').reverse().slice(0,15);
+  if(!entries.length){el.innerHTML='<div class="empty">No entries yet</div>';return;}
+  el.innerHTML=entries.map(t=>{
+    const evCol=(t.ev||0)>0?'#00ff41':'#ff2244';
+    const time=(t.opened_at||'').substr(11,5)||'—';
+    return`<div style="padding:7px 14px;border-bottom:1px solid #0a2a0a;font-size:9px;">
+      <div style="color:#2a5a2a">${time} · ${t.location||''} · ${t.date||''}</div>
+      <div style="color:#88ff88;margin-top:2px">Entry: $${(t.entry_price||0).toFixed(3)} · Our prob: ${((t.our_prob||0)*100).toFixed(0)}%</div>
+      <div style="margin-top:2px">EV: <span style="color:${evCol}">${fmt2(t.ev||0)}</span> per $1 &nbsp;|&nbsp; Kelly: <span style="color:#ffcc00">${((t.kelly_pct||0)*100).toFixed(1)}%</span> &nbsp;|&nbsp; Size: <span style="color:#00ff41">$${(t.cost||0).toFixed(2)}</span></div>
+    </div>`;
+  }).join('');
+}
+
+async function fetchDashboardData(){
+  const paths=['data/dashboard.json','dashboard.json','simulation.json'];
+  let lastErr=null;
+  for(const path of paths){
+    try{
+      const r=await fetch(path+'?t='+Date.now());
+      if(!r.ok){ lastErr=path+' -> HTTP '+r.status; continue; }
+      const data=await r.json();
+      if(data.positions||data.trades||data.balance!=null) return data;
+      lastErr=path+' -> empty payload';
+    }catch(e){
+      lastErr=path+' -> '+e.message;
+    }
+  }
+  throw new Error(lastErr||'no dashboard data found');
+}
+
+async function loadData(){
+  try {
+    const sim=await fetchDashboardData();
+    initChart();
+    document.getElementById('no-server-msg').style.display='none';
+    document.getElementById('status-dot').className='dot';
+    document.getElementById('status-text').textContent='LIVE';
+
+    const bal=sim.balance||10000;
+    const start=sim.starting_balance||10000;
+    const tradeWins=sim.trade_wins||0;
+    const tradeLosses=sim.trade_losses||0;
+    const resWins=sim.resolution_wins??sim.wins??0;
+    const resLosses=sim.resolution_losses??sim.losses??0;
+    const totalTrades=sim.total_trades||0;
+    const positions=sim.positions||{};
+    const trades=sim.trades||[];
+    const peak=sim.peak_balance||bal;
+    const openValue = Object.values(positions).reduce((s,p) => s + (p.cost||0) + (p.pnl||0), 0);
+    const total = bal + openValue;
+    const pnl = total - start;
+    const pct=pnl/start*100;
+
+    // Stats
+    document.getElementById('ts').textContent='Updated: '+now();
+    document.getElementById('s-bal').textContent='$'+total.toFixed(2);
+    document.getElementById('sim-badge').textContent='⚡ $'+start.toLocaleString()+' PAPER';
+    const pnlEl=document.getElementById('s-pnl');
+    pnlEl.textContent=(pnl>=0?'+':'')+' $'+Math.abs(pnl).toFixed(2);
+    pnlEl.className='stat-val'+(pnl<0?' red':'');
+    document.getElementById('s-pct').textContent=(pct>=0?'+':'')+pct.toFixed(1)+'% return';
+    document.getElementById('s-open').textContent=Object.keys(positions).length;
+    const tradeTotal=tradeWins+tradeLosses;
+    document.getElementById('s-trade-wr').textContent=tradeTotal>0?(tradeWins/tradeTotal*100).toFixed(0)+'%':'—';
+    document.getElementById('s-trade-wl').textContent=tradeWins+'W / '+tradeLosses+'L closed';
+    const resTotal=resWins+resLosses;
+    document.getElementById('s-forecast-wr').textContent=resTotal>0?(resWins/resTotal*100).toFixed(0)+'%':'—';
+    document.getElementById('s-forecast-wl').textContent=resWins+'W / '+resLosses+'L resolved';
+    document.getElementById('s-total').textContent=totalTrades;
+    document.getElementById('s-peak').textContent='$'+peak.toFixed(2);
+
+    monitorMin=sim.monitor_interval_min||10;
+    scanMin=sim.scan_interval_min||60;
+    document.getElementById('footer-text').textContent=
+      `Weather Bot v2 · chart ticks each bot scan (~${monitorMin}m) · local: http.server 8000 · VPS: SSH tunnel`;
+
+    // Chart — one point per bot scan (balance_history), not per dashboard poll
+    initChart();
+    cachedServerHistory=sim.balance_history?[...sim.balance_history]:[];
+    const newScan=chartHasNewScan(cachedServerHistory);
+    updateChartBadge();
+    renderChart(newScan);
+
+    renderOpenPositions(positions);
+    renderTrades(trades);
+    renderClosedTrades(trades, sim.closed_summary, {
+      total: sim.trades_total||trades.length,
+      shown: sim.trades_shown||trades.length,
+    });
+    renderEvLog(trades);
+
+  } catch(e) {
+    console.error('Dashboard load failed:', e);
+    document.getElementById('status-dot').className='dot gray';
+    document.getElementById('status-text').textContent='WAITING FOR BOT';
+    document.getElementById('ts').textContent=e.message||'No dashboard data found';
+    // Show instructions if running from file://
+    if(location.protocol==='file:'){
+      document.getElementById('no-server-msg').style.display='block';
+    }
+  }
+}
+
+loadData();
+setInterval(loadData, 30000);
+</script>
+</body>
+</html>

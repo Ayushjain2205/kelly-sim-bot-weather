@@ -1,0 +1,28 @@
+services:
+  bot:
+    build: .
+    container_name: weatherbot
+    command: ["python3", "bot_v2.py"]
+    volumes:
+      - ./data:/app/data
+      - ./config.json:/app/config.json:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "deploy/healthcheck.py", "20"]
+      interval: 5m
+      timeout: 10s
+      retries: 2
+      start_period: 2m
+
+  dashboard:
+    build: .
+    container_name: weatherbot-dashboard
+    command: ["python3", "-m", "http.server", "8000", "--bind", "127.0.0.1"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./sim_dashboard_repost.html:/app/sim_dashboard_repost.html:ro
+    restart: unless-stopped
+    depends_on:
+      - bot
